@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אלופי לוח הכפל - תרגול קולי</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box} body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Rubik,sans-serif;color:#1e293b;background:linear-gradient(135deg,#e0f2fe,#f3e8ff,#fef3c7)} .app{width:100%;max-width:640px;background:#fff;border-radius:24px;overflow:hidden;box-shadow:0 20px 50px #0003} header{background:linear-gradient(to left,#4f46e5,#9333ea);color:#fff;text-align:center;padding:16px} h1,h2,p{margin:6px 0} main,section{display:flex;flex-direction:column;gap:16px} main{padding:20px} .hidden{display:none!important} .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center} .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px} button,input{font:inherit;border-radius:14px;border:2px solid #c7d2fe;padding:10px 14px} button{background:#eef2ff;color:#3730a3;font-weight:700;cursor:pointer} button:disabled{opacity:.5;cursor:default} button:focus-visible,input:focus-visible{outline:3px solid #f59e0b} button[aria-pressed=true],.primary{background:#4f46e5;color:#fff;border-color:#4f46e5} .go{background:#047857;color:#fff;border-color:#047857;font-size:1.4rem} .card{background:#f5f3ff;border-radius:20px;padding:20px;text-align:center} #question{direction:ltr;unicode-bidi:isolate;font-size:clamp(2.8rem,12vw,4.5rem);font-weight:900;color:#312e81} #status{font-size:1.2rem;font-weight:700} .ok{color:#047857}.bad{color:#dc2626} #mic{align-self:center;width:132px;height:132px;border-radius:50%;font-size:1.1rem} #mic.on{background:#dc2626;border-color:#fca5a5;animation:pulse 1.5s infinite} @keyframes pulse{0%{box-shadow:0 0 0 0 #ef4444b3}100%{box-shadow:0 0 0 24px #ef444400}} @media(prefers-reduced-motion:reduce){#mic.on{animation:none}} #track{height:10px;background:#e2e8f0;border-radius:9px;overflow:hidden} #bar{height:100%;width:0;background:#6366f1;transition:width .4s} input{width:180px;text-align:center} li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>🎤 אלופי לוח הכפל ✖️</h1><p>ענו בקול רם או הקלידו את התשובה!</p></header>
+<main>
+<p id="warning" class="hidden">⚠️ הדפדפן אינו תומך בזיהוי קולי. אפשר לשחק בהקלדה.</p>
+<section id="setup">
+<h2>🎯 אורך המשחק</h2>
+<div class="row" id="modes">
+<button type="button" data-mode="10" aria-pressed="true">10 שאלות</button>
+<button type="button" data-mode="20" aria-pressed="false">20 שאלות</button>
+<button type="button" data-mode="infinite" aria-pressed="false">♾️ אינסופי</button>
+</div>
+<h2>🔢 אילו כפולות לתרגל?</h2>
+<div class="grid" id="tables"></div>
+<div class="row"><button type="button" id="all">בחר הכל</button><button type="button" id="none">נקה</button></div>
+<p id="tableError" class="bad hidden">בחרו לפחות כפולה אחת.</p>
+<button type="button" class="auto"></button>
+<button type="button" id="start" class="go">התחל לשחק! 🚀</button>
+</section>
+<section id="game" class="hidden">
+<div class="row">
+<button type="button" id="quit">חזרה לבחירה</button>
+<button type="button" class="auto"></button>
+<button type="button" id="finish">סיים וראה תוצאות</button>
+</div>
+<div class="row"><b id="progress"></b><span>⭐ ניקוד: <b id="score"></b></span><span>🔥 רצף: <b id="streak"></b></span></div>
+<div id="track"><div id="bar"></div></div>
+<div class="card">
+<button type="button" id="read">🔊 הקרא שאלה</button>
+<div id="question"></div>
+<div aria-live="polite"><p id="status"></p><p id="heard"></p></div>
+</div>
+<button type="button" id="mic" class="primary">🎙️ דבר עכשיו</button>
+<form id="form" class="row">
+<input type="number" id="input" inputmode="numeric" placeholder="או הקלד תשובה..." aria-label="תשובה">
+<button id="check" class="primary">בדוק</button>
+</form>
+<button type="button" id="next" class="primary hidden"></button>
+</section>
+<section id="summary" class="hidden card">
+<h2 id="title"></h2>
+<p>ציון: <b id="grade"></b> | נכונות: <b id="correct"></b> | רצף שיא: <b id="best"></b></p>
+<ul id="mistakes"></ul>
+<button type="button" id="again" class="go">שחק שוב 🔄</button>
+<button type="button" id="menu">שנה הגדרות ⚙️</button>
+</section>
+</main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const NUMS = {אפס:0,כלום:0,אחד:1,אחת:1,שתיים:2,שניים:2,שתים:2,שנים:2,שני:2,שתי:2,שלוש:3,שלושה:3,שלש:3,ארבע:4,ארבעה:4,חמש:5,חמישה:5,חמשה:5,שש:6,שישה:6,ששה:6,שבע:7,שבעה:7,שמונה:8,תשע:9,תשעה:9,עשר:10,עשרה:10,עשרים:20,שלושים:30,שלשים:30,ארבעים:40,חמישים:50,חמשים:50,שישים:60,ששים:60,שבעים:70,שמונים:80,תשעים:90,מאה:100};
+
+// מחזיר את המספר האחרון שנאמר, כך ש"6 כפול 4 זה 24" נקלט כ-24
+function parseNumber(raw) {
+  const text = raw.replace(/[.,!?\-–—־"]/g, ' ').trim();
+  const digits = text.match(/\d+/g);
+  if (digits) return Number(digits[digits.length - 1]);
+  let result = null, prev = null;
+  for (const word of text.split(/\s+/)) {
+    const and = word.startsWith('ו') && word.length > 2;
+    const n = NUMS[and ? word.slice(1) : word];
+    if (n === undefined) { prev = null; continue; }
+    const teen = n === 10 && prev > 0 && prev < 10;
+    const joined = prev !== null && (and || (prev >= 20 && n < 10));
+    result = teen || joined ? result + n : n;
+    prev = n;
+  }
+  return result;
+}
+
+const state = {tables: new Set([1,2,3,4,5,6,7,8,9,10]), mode: '10', auto: true};
+let advanceTimer, listenTimer, speechToken = 0, listening = false;
+
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const recognition = Recognition ? new Recognition() : null;
+
+function setListening(on) {
+  listening = on;
+  $('mic').classList.toggle('on', on);
+  $('mic').textContent = on ? '👂 מקשיב...' : '🎙️ דבר עכשיו';
+}
+
+if (recognition) {
+  recognition.lang = 'he-IL';
+  recognition.onstart = () => setListening(true);
+  recognition.onend = () => setListening(false);
+  recognition.onresult = e => {
+    if (state.answered) return;
+    const raw = e.results[0][0].transcript;
+    const value = parseNumber(raw);
+    if (value === null) $('status').textContent = 'לא הבנתי, נסו שוב';
+    else answer(value, raw);
+  };
+  recognition.onerror = e => {
+    if (e.error === 'aborted') return;
+    $('status').textContent = e.error === 'not-allowed'
+      ? 'אין הרשאה למיקרופון. אפשרו אותה או הקלידו.'
+      : 'לא נקלט. לחצו שוב או הקלידו.';
+  };
+} else {
+  $('warning').classList.remove('hidden');
+  $('mic').classList.add('hidden');
+}
+
+// עוצר טיימרים, הקראה והאזנה, ומבטל callbacks ישנים
+function stopAll() {
+  clearTimeout(advanceTimer);
+  clearTimeout(listenTimer);
+  speechToken++;
+  window.speechSynthesis?.cancel();
+  recognition?.abort();
+}
+
+function speak(text, done) {
+  if (!window.speechSynthesis) return done?.();
+  speechSynthesis.cancel();
+  const token = ++speechToken;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'he-IL';
+  u.rate = 0.95;
+  let called = false;
+  u.onend = u.onerror = () => {
+    if (called || token !== speechToken) return;
+    called = true;
+    done?.();
+  };
+  speechSynthesis.speak(u);
+}
+
+function listen() {
+  if (!recognition || listening || state.answered) return;
+  try { recognition.start(); } catch (e) { console.warn(e); }
+}
+
+const readQuestion = done => speak(`כמה זה ${state.a} כפול ${state.b}?`, done);
+
+function show(id) {
+  for (const s of ['setup', 'game', 'summary']) $(s).classList.toggle('hidden', s !== id);
+}
+
+function updateStats() {
+  $('score').textContent = state.score;
+  $('streak').textContent = state.streak;
+}
+
+function start() {
+  if (!state.tables.size) return $('tableError').classList.remove('hidden');
+  Object.assign(state, {score: 0, streak: 0, best: 0, index: 0, mistakes: [], last: '',
+    total: state.mode === 'infinite' ? Infinity : Number(state.mode)});
+  const endless = state.mode === 'infinite';
+  $('track').classList.toggle('hidden', endless);
+  $('finish').classList.toggle('hidden', !endless);
+  updateStats();
+  show('game');
+  nextQuestion();
+}
+
+function nextQuestion() {
+  stopAll();
+  state.answered = false;
+  state.index++;
+  const tables = [...state.tables];
+  let key;
+  do {
+    const t = tables[Math.floor(Math.random() * tables.length)];
+    const o = 1 + Math.floor(Math.random() * 10);
+    [state.a, state.b] = Math.random() > 0.5 ? [t, o] : [o, t];
+    key = `${state.a}x${state.b}`;
+  } while (key === state.last);
+  state.last = key;
+
+  $('question').textContent = `${state.a} × ${state.b} = ?`;
+  $('status').textContent = state.auto ? 'מקריא שאלה...' : 'לחצו על המיקרופון או הקלידו';
+  $('status').className = '';
+  $('heard').textContent = '';
+  $('input').value = '';
+  $('input').disabled = $('check').disabled = $('mic').disabled = false;
+  $('next').classList.add('hidden');
+  $('progress').textContent = state.total === Infinity ? `שאלה ${state.index}` : `שאלה ${state.index} מתוך ${state.total}`;
+  $('bar').style.width = `${(state.index - 1) / state.total * 100}%`;
+
+  if (state.auto) readQuestion(() => {
+    $('status').textContent = recognition ? 'אמרו את התשובה' : 'הקלידו את התשובה';
+    listenTimer = setTimeout(listen, 250);
+  });
+}
+
+function answer(value, heard) {
+  if (state.answered) return;
+  stopAll();
+  state.answered = true;
+  const correct = state.a * state.b;
+  const ok = value === correct;
+  if (ok) {
+    state.score++;
+    state.best = Math.max(state.best, ++state.streak);
+  } else {
+    state.streak = 0;
+    state.mistakes.push({a: state.a, b: state.b, correct, heard});
+  }
+  const message = ok ? 'צדקת, כל הכבוד!' : `לא נורא, זו טעות. התשובה הנכונה היא ${correct}`;
+  $('question').textContent = `${state.a} × ${state.b} = ${correct}`;
+  $('status').textContent = message;
+  $('status').className = ok ? 'ok' : 'bad';
+  $('heard').textContent = `התשובה שנקלטה: "${heard}"`;
+  $('input').disabled = $('check').disabled = $('mic').disabled = true;
+  $('next').textContent = state.index >= state.total ? 'לצפייה בתוצאות 🏆' : 'לשאלה הבאה ⬅️';
+  $('next').classList.remove('hidden');
+  updateStats();
+  if (state.auto) speak(message, () => advanceTimer = setTimeout(advance, ok ? 800 : 1200));
+}
+
+function advance() {
+  if (state.index >= state.total) summary();
+  else nextQuestion();
+}
+
+function summary() {
+  stopAll();
+  const answered = state.score + state.mistakes.length;
+  const grade = answered ? Math.round(state.score / answered * 100) : 0;
+  $('title').textContent = !answered ? 'עוד לא נענו שאלות'
+    : grade === 100 ? '👑 תוצאה מושלמת!'
+    : grade >= 80 ? '🏆 עבודה מצוינת!'
+    : grade >= 50 ? '👍 יפה מאוד, עוד קצת תרגול!'
+    : '💪 התחלה טובה, נסו שוב!';
+  $('grade').textContent = grade;
+  $('correct').textContent = `${state.score}/${answered}`;
+  $('best').textContent = state.best;
+  $('mistakes').replaceChildren(...state.mistakes.map(m => {
+    const li = document.createElement('li');
+    const expr = document.createElement('bdi');
+    expr.dir = 'ltr';
+    expr.textContent = `${m.a} × ${m.b} = ${m.correct}`;
+    li.append(expr, ` (נענה: "${m.heard}")`);
+    return li;
+  }));
+  show('summary');
+}
+
+function updateAuto() {
+  for (const b of document.querySelectorAll('.auto')) {
+    b.textContent = state.auto ? '🔊 השמעה אוטומטית: פעיל' : '🔇 השמעה אוטומטית: כבוי';
+    b.setAttribute('aria-pressed', state.auto);
+  }
+}
+
+for (const b of document.querySelectorAll('.auto')) b.onclick = () => {
+  state.auto = !state.auto;
+  updateAuto();
+  if (!state.auto) stopAll();
+};
+
+function renderTables() {
+  $('tables').replaceChildren(...Array.from({length: 10}, (_, k) => {
+    const n = k + 1, b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = n;
+    b.setAttribute('aria-pressed', state.tables.has(n));
+    b.onclick = () => {
+      state.tables.has(n) ? state.tables.delete(n) : state.tables.add(n);
+      b.setAttribute('aria-pressed', state.tables.has(n));
+      $('tableError').classList.add('hidden');
+    };
+    return b;
+  }));
+}
+
+$('all').onclick = () => { state.tables = new Set([1,2,3,4,5,6,7,8,9,10]); renderTables(); };
+$('none').onclick = () => { state.tables.clear(); renderTables(); };
+for (const b of $('modes').children) b.onclick = () => {
+  state.mode = b.dataset.mode;
+  for (const x of $('modes').children) x.setAttribute('aria-pressed', x === b);
+};
+$('start').onclick = $('again').onclick = start;
+$('next').onclick = advance;
+$('finish').onclick = summary;
+$('quit').onclick = () => { stopAll(); show('setup'); };
+$('menu').onclick = () => show('setup');
+$('read').onclick = () => { stopAll(); readQuestion(); };
+$('mic').onclick = () => {
+  if (listening) return recognition.stop();
+  stopAll();
+  listen();
+};
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const value = parseInt($('input').value, 10);
+  if (!Number.isNaN(value)) answer(value, String(value));
+};
+
+renderTables(); updateAuto();
+</script>
+</body>
+</html>
