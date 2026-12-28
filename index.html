@@ -209,7 +209,7 @@ function answer(value, heard) {
     state.streak = 0;
     state.mistakes.push({a: state.a, b: state.b, correct, heard});
   }
-  const message = ok ? 'צדקת, כל הכבוד!' : `לא נורא, זו טעות. התשובה הנכונה היא ${correct}`;
+  const message = ok ? 'נכון! כל הכבוד!' : `לא נורא, זו טעות. התשובה הנכונה היא ${correct}`;
   $('question').textContent = `${state.a} × ${state.b} = ${correct}`;
   $('status').textContent = message;
   $('status').className = ok ? 'ok' : 'bad';
